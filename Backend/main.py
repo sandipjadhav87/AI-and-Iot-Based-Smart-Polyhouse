@@ -1,4 +1,6 @@
-﻿import os
+﻿
+import os
+import json
 import joblib
 import firebase_admin
 
@@ -18,35 +20,35 @@ MODEL_DIR = os.path.join(BASE_DIR, "Models")
 # FIREBASE
 # -----------------------------
 
-# -----------------------------
-# FIREBASE
-# -----------------------------
-
-import json
-
+# Use environment variable on deployment, or local service account file
 firebase_credentials_json = os.environ.get("FIREBASE_SERVICE_ACCOUNT")
 
-if not firebase_credentials_json:
-    raise RuntimeError(
-        "FIREBASE_SERVICE_ACCOUNT environment variable is missing"
+if firebase_credentials_json:
+    cred = credentials.Certificate(
+        json.loads(firebase_credentials_json)
     )
+else:
+    credentials_path = os.path.join(
+        BASE_DIR,
+        "Backend",
+        "firebase-service-account.json"
+    )
+    cred = credentials.Certificate(credentials_path)
 
-firebase_credentials = json.loads(firebase_credentials_json)
-
-cred = credentials.Certificate(firebase_credentials)
-
-firebase_admin.initialize_app(
-    cred,
-    {
-        "databaseURL": (
-            "https://smart-polyhouse-aa502-default-rtdb."
-            "asia-southeast1.firebasedatabase.app/"
-        )
-    }
-)
+if not firebase_admin._apps:
+    firebase_admin.initialize_app(
+        cred,
+        {
+            "databaseURL": (
+                "https://smart-polyhouse-aa502-default-rtdb."
+                "asia-southeast1.firebasedatabase.app/"
+            )
+        }
+    )
 
 sensor_ref = db.reference("/polyhouse/sensors")
 prediction_ref = db.reference("/polyhouse/predictions")
+
 # -----------------------------
 # LOAD AI MODELS FROM HUGGING FACE
 # -----------------------------
@@ -73,18 +75,16 @@ fan_model = joblib.load(
 temperature_model = joblib.load(
     download_model("final_temperature_model_compressed.pkl")
 )
+
 # -----------------------------
 # FASTAPI
 # -----------------------------
 
 app = FastAPI(title="Smart Polyhouse AI")
 
-allowed_origins = [
-    "http://localhost:5173",
-]
+allowed_origins = ["http://localhost:5173"]
 
 frontend_url = os.environ.get("FRONTEND_URL")
-
 if frontend_url:
     allowed_origins.append(frontend_url.rstrip("/"))
 
@@ -95,6 +95,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.get("/")
 def home():
@@ -107,41 +108,77 @@ def home():
 @app.get("/api/predict")
 def predict():
 
-    # Get sensor data from Firebase
+    # -----------------------------
+    # READ SENSOR DATA FROM FIREBASE
+    # -----------------------------
+
     sensor = sensor_ref.get()
 
-    # Read and average the two temperature sensors
-    temperature1 = float(sensor["temperature1"])
-    temperature2 = float(sensor["temperature2"])
+    if not sensor:
+        return {"error": "No sensor data found in Firebase"}
+
+    # -----------------------------
+    # TWO TEMPERATURE SENSORS
+    # -----------------------------
+
+    temperature1 = float(sensor.get("temperature1", 29.0))
+    temperature2 = float(sensor.get("temperature2", 29.0))
+
     temperature = (temperature1 + temperature2) / 2
 
-    # Read and average the two humidity sensors
-    humidity1 = float(sensor["humidity1"])
-    humidity2 = float(sensor["humidity2"])
+    # -----------------------------
+    # TWO HUMIDITY SENSORS
+    # -----------------------------
+
+    humidity1 = float(sensor.get("humidity1", 56.0))
+    humidity2 = float(sensor.get("humidity2", 56.0))
+
     humidity = (humidity1 + humidity2) / 2
 
-    # Read raw soil moisture value from Firebase
-    raw_value = float(sensor.get("soil_moisture_raw", 0))
+    # -----------------------------
+    # TWO SOIL MOISTURE SENSORS
+    # -----------------------------
 
-    # Temporary calibration values — replace with actual readings
+    raw_value1 = float(
+        sensor.get("soil_moisture_raw1", 2000)
+    )
+
+    raw_value2 = float(
+        sensor.get("soil_moisture_raw2", 2000)
+    )
+
+    # Temporary calibration values
     DRY_VALUE = 3500
     WET_VALUE = 1500
 
-    # Convert raw ADC value into moisture percentage
-    if DRY_VALUE != WET_VALUE:
-        soil_moisture = (
-            (DRY_VALUE - raw_value) / (DRY_VALUE - WET_VALUE)
+    def convert_soil_moisture(raw_value):
+        moisture = (
+            (DRY_VALUE - raw_value)
+            / (DRY_VALUE - WET_VALUE)
         ) * 100
-    else:
-     soil_moisture = 0
 
-    # Keep percentage between 0 and 100
-    soil_moisture = max(0, min(100, soil_moisture))
+        return max(0, min(100, moisture))
 
-    # Use default light intensity if unavailable
-    light_intensity = float(sensor.get("light_intensity", 600))
+    soil_moisture1 = convert_soil_moisture(raw_value1)
+    soil_moisture2 = convert_soil_moisture(raw_value2)
 
-    # Same feature order used for training
+    # Average soil moisture percentage
+    soil_moisture = (
+        soil_moisture1 + soil_moisture2
+    ) / 2
+
+    # -----------------------------
+    # LIGHT INTENSITY
+    # -----------------------------
+
+    # Keep default value because no light sensor is integrated
+    light_intensity = 600.0
+
+    # -----------------------------
+    # AI MODEL INPUT
+    # Keep original feature order
+    # -----------------------------
+
     features = [[
         temperature,
         humidity,
@@ -149,55 +186,97 @@ def predict():
         light_intensity
     ]]
 
-    # AI predictions
-    irrigation_time = max(
-        0,
-        float(irrigation_model.predict(features)[0])
-    )
-    estimated_water_litres = irrigation_time * (40000 / 60)
+    # -----------------------------
+    # AI PREDICTIONS
+    # -----------------------------
 
-    fan_time = max(
-        0,
-        float(fan_model.predict(features)[0])
+    irrigation_time = max(
+        0.0,
+        min(
+            25.0,
+            float(irrigation_model.predict(features)[0])
+        )
     )
+
+   # Exhaust fan prediction based on humidity
+    if humidity < 20.0:
+     fan_time = 0.0
+    else:
+     fan_time = max(
+          0.0,
+         float(fan_model.predict(features)[0])
+        )
 
     target_temperature = max(
-        0,
+        0.0,
         float(temperature_model.predict(features)[0])
     )
 
-    # 5 HP pump = 40,000 L/hour
+    # -----------------------------
+    # PUMP CONFIGURATION
+    # -----------------------------
+
     pump_flow_lph = 40000
-    pump_flow_lpm = pump_flow_lph / 60
+    pump_hp = 5
 
-    estimated_water = irrigation_time * pump_flow_lpm
+    # -----------------------------
+    # PREDICTION DATA
+    # Keep the existing frontend response
+    # -----------------------------
 
-    # Prediction result
     prediction = {
         "irrigation_time": round(irrigation_time, 2),
         "fan_time": round(fan_time, 2),
         "target_temperature": round(target_temperature, 2),
-        "estimated_water_litres": round(estimated_water, 2),
-        "pump_hp": 5,
-        "pump_flow_lph": 40000
+        "pump_hp": pump_hp,
+        "pump_flow_lph": pump_flow_lph
     }
 
-    # Save prediction to Firebase
-    prediction_ref.set(prediction)
+    
+   # -----------------------------
+    # ESP32 ON/OFF COMMANDS
+    # -----------------------------
+
+    TEMP = 24.0
+
+    esp32_commands = {
+
+        # Water pump - AI based
+        "irrigation": 1 if irrigation_time > 0 else 0,
+
+        # Exhaust fan - Humidity based
+        "fan": 1 if fan_time > 0 else 0,
+
+        # Cooling fan - Fixed temperature based
+        "temperature": 1 if temperature > TEMP else 0
+
+    }
+    # -----------------------------
+    # SAVE PREDICTIONS AND COMMANDS
+    # -----------------------------
+
+    firebase_output = {
+        **prediction,
+        "esp32_commands": esp32_commands
+    }
+
+    prediction_ref.set(firebase_output)
+
+    print("Firebase output:", firebase_output)
+
+
+    # -----------------------------
+    # RETURN DATA TO FRONTEND
+    # Do not change this response structure
+    # -----------------------------
 
     return {
         "sensor_data": {
             "temperature": round(temperature, 2),
             "humidity": round(humidity, 2),
-            "soil_moisture": soil_moisture,
+            "soil_moisture": round(soil_moisture, 2),
             "light_intensity": light_intensity
         },
-        "prediction": {
-            "irrigation_time": round(irrigation_time, 2),
-            "fan_time": round(fan_time, 2),
-            "target_temperature": round(target_temperature, 2),
-            "estimated_water_litres": round(estimated_water_litres, 2),
-            "pump_hp": 5,
-            "pump_flow_lph": 40000
-        }
+        "prediction": prediction
     }
+
