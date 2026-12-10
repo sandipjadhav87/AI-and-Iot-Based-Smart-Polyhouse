@@ -1,1 +1,109 @@
+# Hardware Integration  
+## AI and IoT-Based Smart Polyhouse Automation System
 
+## 1. Overview
+
+The hardware integration connects sensors, an ESP32 microcontroller, a relay module, and actuators to monitor and control the polyhouse environment.
+
+The system collects temperature, humidity, and soil moisture readings from the polyhouse. The ESP32 sends the sensor data to Firebase Realtime Database through Wi-Fi. It receives control commands from Firebase and operates the connected fan and irrigation pump through the relay module.
+
+## 2. Hardware Components
+
+| Component | Quantity | Purpose |
+|---|---:|---|
+| ESP32 Development Board | 1 | Main controller |
+| DHT22 Temperature and Humidity Sensor | 2 | Measures temperature and humidity |
+| Soil Moisture Sensor | 2 | Measures soil moisture |
+| 2-Channel Relay Module | 1 | Controls electrical loads |
+| DC Fan | 1 | Provides ventilation |
+| Water Pump | 1 | Controls irrigation |
+| Jumper Wires | As required | Hardware connections |
+| Power Supply | As required | Powers the ESP32 and external devices |
+
+*Note: Confirm the actual sensor model before selecting DHT22-specific code.*
+
+## 3. ESP32 Pin Configuration
+
+The following pin configuration represents the current hardware setup.
+
+| Component | ESP32 GPIO Pin |
+|---|---|
+| DHT22 Sensor 1 Data | GPIO 18 |
+| DHT22 Sensor 2 Data | GPIO 19 |
+| Soil Moisture Sensor 1 AO | GPIO 34 |
+| Soil Moisture Sensor 2 AO | GPIO 35 |
+| Relay 1 (Fan) IN1 | GPIO 12 |
+| Relay 2 (Irrigation Pump) IN2 | GPIO 14 |
+
+**Important:** GPIO 12 is a boot-strapping pin on the ESP32 and may interfere with startup or uploading. For a more reliable setup, move the fan relay signal wire from GPIO 12 to GPIO 25 or GPIO 26 and update the Arduino code accordingly.
+
+## 4. Sensor Connections
+
+### 4.1 DHT22 Temperature and Humidity Sensors
+
+Two DHT22 sensors are used to measure temperature and humidity at different locations inside the polyhouse.
+
+**DHT22 Sensor 1**
+- VCC → ESP32 3.3V
+- DATA → GPIO 18
+- GND → ESP32 GND
+
+**DHT22 Sensor 2**
+- VCC → ESP32 3.3V
+- DATA → GPIO 19
+- GND → ESP32 GND
+
+If using bare 4-pin DHT22 sensors, connect a 4.7kΩ–10kΩ pull-up resistor between DATA and 3.3V. Many sensor modules already include this resistor.
+
+### 4.2 Soil Moisture Sensors
+
+Two soil moisture sensors are used to monitor the moisture level of the soil.
+
+**Soil Moisture Sensor 1**
+- VCC → Suitable sensor supply
+- GND → ESP32 GND
+- AO → GPIO 34
+
+**Soil Moisture Sensor 2**
+- VCC → Suitable sensor supply
+- GND → ESP32 GND
+- AO → GPIO 35
+
+The ESP32 reads the analog output values and uses them as soil moisture measurements.
+
+**Note:** Ensure the analog output voltage reaching GPIO 34 and GPIO 35 never exceeds 3.3V. Do not connect a 5V analog output directly to an ESP32 input.
+
+## 5. Relay and Actuator Connections
+
+A 2-channel relay module is used to control the fan and irrigation pump.
+
+| Relay Channel | ESP32 Connection | Controlled Device |
+|---|---|---|
+| Relay IN1 | GPIO 12 (or GPIO 25/26 after modification) | Fan |
+| Relay IN2 | GPIO 14 | Irrigation Pump |
+
+### Relay Power Connections
+- Relay VCC → Supply required by the relay module
+- Relay GND → Common GND with ESP32
+- Relay IN1 → Fan control GPIO
+- Relay IN2 → Irrigation control GPIO
+
+### Relay Output Connections
+
+**Fan**
+- Connect the fan supply through the relay's COM and NO contacts.
+- The relay switches the fan supply according to the control command.
+
+**Irrigation Pump**
+- Connect the pump's external power supply through the relay's COM and NO contacts.
+- The relay switches the pump supply according to the irrigation command.
+
+Use a separate, appropriately rated power supply for the fan and pump. Do not power motors directly from ESP32 GPIO pins.
+
+## 6. System Working
+
+1. The DHT22 sensors measure temperature and humidity.
+2. The soil moisture sensors measure soil moisture levels.
+3. The ESP32 reads the sensor values.
+4. The ESP32 sends the readings to Firebase Realtime Database using Wi-Fi.
+5. The AI prediction
