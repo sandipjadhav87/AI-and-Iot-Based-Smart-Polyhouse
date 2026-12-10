@@ -1,1 +1,196 @@
+1. ESP32 board test
 
+void setup() {
+  Serial.begin(115200);
+  Serial.println("ESP32 is working!");
+}
+
+void loop() {
+  Serial.println("ESP32 Running...");
+  delay(1000);
+}
+
+ESP32 is working!
+ESP32 Running...
+ESP32 Running...
+ESP32 Running...
+
+
+2. DHT22 temperature and humidity test
+
+Connections:
+DHT22	ESP32
+Sensor 1 DATA	GPIO 18
+Sensor 2 DATA	GPIO 19
+Both VCC	3.3V
+Both GND	GND
+
+Install the DHT sensor library by Adafruit and its required Adafruit Unified Sensor dependency.
+
+Code:
+
+
+
+#include <DHT.h>
+
+#define DHT1_PIN 18
+#define DHT2_PIN 19
+#define DHT_TYPE DHT22
+
+DHT dht1(DHT1_PIN, DHT_TYPE);
+DHT dht2(DHT2_PIN, DHT_TYPE);
+
+void setup() {
+  Serial.begin(115200);
+
+  dht1.begin();
+  dht2.begin();
+
+  Serial.println("DHT22 Sensor Test");
+}
+
+void loop() {
+  float t1 = dht1.readTemperature();
+  float h1 = dht1.readHumidity();
+
+  float t2 = dht2.readTemperature();
+  float h2 = dht2.readHumidity();
+
+  Serial.println("----- SENSOR 1 -----");
+
+  if (!isnan(t1) && !isnan(h1)) {
+    Serial.print("Temperature: ");
+    Serial.println(t1);
+
+    Serial.print("Humidity: ");
+    Serial.println(h1);
+  } else {
+    Serial.println("Sensor 1 ERROR");
+  }
+
+  Serial.println("----- SENSOR 2 -----");
+
+  if (!isnan(t2) && !isnan(h2)) {
+    Serial.print("Temperature: ");
+    Serial.println(t2);
+
+    Serial.print("Humidity: ");
+    Serial.println(h2);
+  } else {
+    Serial.println("Sensor 2 ERROR");
+  }
+
+  delay(2000);
+}
+
+----- SENSOR 1 -----
+Temperature: 30.5
+Humidity: 65.0
+
+----- SENSOR 2 -----
+Temperature: 29.5
+Humidity: 70.0
+
+
+3. Soil moisture sensor test
+
+Connections:
+Soil sensor	ESP32
+Sensor 1 AO	GPIO 34
+Sensor 2 AO	GPIO 35
+VCC	Suitable supply
+GND	GND
+
+
+
+#define SOIL1 34
+#define SOIL2 35
+
+void setup() {
+  Serial.begin(115200);
+
+  analogReadResolution(12);
+
+  analogSetPinAttenuation(SOIL1, ADC_11db);
+  analogSetPinAttenuation(SOIL2, ADC_11db);
+
+  Serial.println("Soil Moisture Sensor Test");
+}
+
+void loop() {
+  int soil1 = analogRead(SOIL1);
+  int soil2 = analogRead(SOIL2);
+
+  Serial.print("Soil Sensor 1: ");
+  Serial.println(soil1);
+
+  Serial.print("Soil Sensor 2: ");
+  Serial.println(soil2);
+
+  Serial.println("--------------------");
+
+  delay(1000);
+}
+
+
+5. Relay module test
+You have two relay-controlled devices:
+- Humidity fan – GPIO 12
+- Irrigation pump – GPIO 14  
+
+
+Connections:
+Relay	ESP32
+Humidity relay IN	GPIO 12
+Irrigation relay IN	GPIO 14
+Relay VCC	Rated relay supply
+Relay GND	GND (as required by module)
+
+Your main code uses active-LOW relays.
+
+
+
+#define HUMIDITY_RELAY 12
+#define IRRIGATION_RELAY 14
+
+#define RELAY_ACTIVE_LOW true
+
+void setRelay(int pin, bool turnOn) {
+  if (RELAY_ACTIVE_LOW) {
+    digitalWrite(pin, turnOn ? LOW : HIGH);
+  } else {
+    digitalWrite(pin, turnOn ? HIGH : LOW);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  // Set inactive output level before enabling output
+  digitalWrite(HUMIDITY_RELAY, HIGH);
+  digitalWrite(IRRIGATION_RELAY, HIGH);
+
+  pinMode(HUMIDITY_RELAY, OUTPUT);
+  pinMode(IRRIGATION_RELAY, OUTPUT);
+
+  Serial.println("Relay Test Started");
+}
+
+void loop() {
+
+  Serial.println("Humidity Fan Relay ON");
+  setRelay(HUMIDITY_RELAY, true);
+  delay(3000);
+
+  Serial.println("Humidity Fan Relay OFF");
+  setRelay(HUMIDITY_RELAY, false);
+  delay(2000);
+
+  Serial.println("Irrigation Relay ON");
+  setRelay(IRRIGATION_RELAY, true);
+  delay(3000);
+
+  Serial.println("Irrigation Relay OFF");
+  setRelay(IRRIGATION_RELAY, false);
+  delay(2000);
+}
