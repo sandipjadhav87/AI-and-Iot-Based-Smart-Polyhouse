@@ -719,13 +719,6 @@ function Config({ label, value }) {
   );
 }
 
-function HealthRow({ name, status }) {
-  return (
-    <div className="health-row">
-      <div><span className="health-dot"></span>{name}</div>
-      <strong>{status}</strong>
-    </div>
-  );
-}
+
 
 createRoot(document.getElementById("root")).render(<App />);
