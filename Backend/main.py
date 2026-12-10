@@ -199,7 +199,7 @@ def predict():
     )
 
    # Exhaust fan prediction based on humidity
-    if humidity < 20.0:
+    if humidity < 50.0:
      fan_time = 0.0
     else:
      fan_time = max(
