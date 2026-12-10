@@ -1,1 +1,132 @@
+# Smart Polyhouse – Hardware Connection Diagram
 
+## 1. Project Overview
+
+This project uses an ESP32 and ESP8266 to monitor and automate a smart polyhouse. It uses temperature, humidity and soil moisture sensors to collect environmental data.
+
+The ESP32 communicates with Firebase to upload sensor readings and receive AI-generated commands to control fans and the irrigation pump.
+
+## 2. Hardware Components
+
+- ESP32 Development Board
+- ESP8266 Development Board
+- 2 × DHT22 Temperature and Humidity Sensors
+- 2 × Soil Moisture Sensors
+- 16×2 I2C LCD Display
+- 2 × Relay Modules
+- Humidity Fan
+- Irrigation Water Pump
+- Motor Fan
+- Power Supply
+- Connecting Wires
+
+## 3. ESP32 Pin Connections
+
+| Component | ESP32 GPIO Pin |
+|---|---|
+| DHT22 Sensor 1 (DATA) | GPIO 18 |
+| DHT22 Sensor 2 (DATA) | GPIO 19 |
+| Soil Moisture Sensor 1 (AO) | GPIO 34 |
+| Soil Moisture Sensor 2 (AO) | GPIO 35 |
+| LCD SDA | GPIO 21 |
+| LCD SCL | GPIO 22 |
+| Humidity Fan Relay (IN) | GPIO 12 |
+| Irrigation Relay (IN) | GPIO 14 |
+| ESP8266 D0 Control Signal | GPIO 25 |
+
+## 4. Connection Details
+
+### A. DHT22 Sensors
+
+**DHT22 Sensor 1**
+- VCC → ESP32 3.3V
+- GND → ESP32 GND
+- DATA → GPIO 18
+
+**DHT22 Sensor 2**
+- VCC → ESP32 3.3V
+- GND → ESP32 GND
+- DATA → GPIO 19
+
+### B. Soil Moisture Sensors
+
+**Soil Moisture Sensor 1**
+- VCC → Suitable supply
+- GND → ESP32 GND
+- AO → GPIO 34
+
+**Soil Moisture Sensor 2**
+- VCC → Suitable supply
+- GND → ESP32 GND
+- AO → GPIO 35
+
+### C. 16×2 I2C LCD
+
+- VCC → Suitable LCD supply
+- GND → ESP32 GND
+- SDA → GPIO 21
+- SCL → GPIO 22
+- I2C Address → 0x27
+
+### D. Humidity Fan Relay
+
+- VCC → Relay-rated supply
+- GND → Common logic ground (as required by the module)
+- IN → GPIO 12
+
+The relay controls the humidity fan.
+
+### E. Irrigation Pump Relay
+
+- VCC → Relay-rated supply
+- GND → Common logic ground (as required by the module)
+- IN → GPIO 14
+
+The relay controls the irrigation water pump.
+
+### F. ESP32 to ESP8266 Connection
+
+| ESP32 | ESP8266 |
+|---|---|
+| GPIO 25 | D0 (GPIO16) |
+| GND | GND |
+
+The ESP32 sends a HIGH or LOW signal to the ESP8266 to control the motor fan through the ESP8266's control circuit.
+
+## 5. System Working
+
+1. DHT22 sensors measure temperature and humidity.
+2. Soil moisture sensors measure soil moisture levels.
+3. ESP32 collects all sensor readings.
+4. Sensor readings are uploaded to Firebase Realtime Database.
+5. The AI system analyzes the collected data.
+6. AI-generated commands are stored in Firebase.
+7. ESP32 retrieves commands from Firebase.
+8. ESP32 controls the humidity fan relay, irrigation relay and ESP8266 motor-fan signal.
+9. The LCD displays sensor readings and actuator statuses.
+
+## 6. Firebase Command Mapping
+
+| Firebase Key | Value 0 | Value 1 |
+|---|---|---|
+| fan | Motor Fan OFF | Motor Fan ON |
+| irrigation | Pump OFF | Pump ON |
+| temperature | Humidity Fan OFF | Humidity Fan ON |
+
+## 7. Connection Diagram
+
+The connection diagram illustrates the wiring between the ESP32, ESP8266, sensors, LCD, relay modules and actuators.
+
+## 8. Important Safety Precautions
+
+- Use a suitable regulated power supply for all components.
+- Never apply 5V directly to ESP32 GPIO pins.
+- Ensure common GND between ESP32 and ESP8266.
+- Check relay module voltage and trigger requirements.
+- Use separate, appropriately rated power supplies for motors and pumps.
+- Use a voltage-level shifter for LCD I2C lines if its pull-ups are at 5V.
+- GPIO 12 is an ESP32 boot-strapping pin; verify reliable booting or move the relay signal to a safer GPIO.
+- Disconnect power before changing connections.
+- Use proper insulation and protection for AC loads.
+
+**Note:** Verify the pinout and voltage requirements of the actual hardware modules before making connections.
