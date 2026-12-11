@@ -1,0 +1,180 @@
+# Smart Polyhouse – Dataset Generation
+
+## Overview
+
+This module generates the final master dataset for training machine learning models in the AI and IoT Based Smart Polyhouse system. The dataset is designed for tomato cultivation using publicly available agricultural datasets and project-specific control formulas.
+
+## Dataset Sources
+
+The following publicly available datasets were referred to during master dataset preparation:
+
+| Dataset | Source |
+|---|---|
+| Edge IoT Predictive Irrigation Dataset | https://data.mendeley.com/datasets/jtsyb593fy/1 |
+| BisCrop Greenhouse Tomato Dataset | https://zenodo.org/records/14823962 |
+| Stuard Tomato Cultivation Dataset | https://data.mendeley.com/datasets/35wh56287y/2 |
+
+Additional greenhouse and irrigation datasets were also referenced.
+
+## Files
+
+| Filename | Description |
+|---|---|
+| `master_polyhouse_dataset.csv` | Initial master dataset containing 12,000 records |
+| `create_final_master_dataset.py` | Python script for final dataset generation |
+| `master_polyhouse_dataset_final.csv` | Final generated dataset containing 15,000 records |
+
+## Technologies Used
+
+- Python – Dataset generation and processing
+- NumPy – Numerical calculations, random sampling and interpolation
+- Pandas – Dataset reading, processing and CSV generation
+- OS – File and directory management
+
+## Dataset Generation Methodology
+
+The initial master dataset is used as a reference for generating environmental sensor values.
+
+The generation process includes:
+
+1. Loading the existing master dataset.
+2. Extracting minimum and maximum environmental sensor values.
+3. Generating 15,000 synthetic sensor records within defined ranges.
+4. Calculating irrigation duration using soil moisture.
+5. Calculating ventilation duration using environmental stress factors.
+6. Calculating the recommended target temperature.
+7. Saving the generated records into the final CSV file.
+
+## Dataset Structure
+
+| Column | Description |
+|---|---|
+| `Temperature_C` | Environmental temperature in Celsius |
+| `Humidity_pct` | Relative humidity percentage |
+| `Soil_Moisture_pct` | Soil moisture percentage |
+| `Light_Intensity` | Light intensity value |
+| `Crop` | Tomato |
+| `Irrigation_Time_Min` | Recommended irrigation duration |
+| `Fan_Time_Min` | Recommended ventilation duration |
+| `Target_Temperature_C` | Recommended target temperature |
+| `Data_Source` | Dataset source information |
+| `Label_Type` | Type of generated target labels |
+
+## Input Features
+
+The dataset contains four input features:
+
+- Temperature
+- Humidity
+- Soil moisture
+- Light intensity
+
+## Target Outputs
+
+### 1. Irrigation Time
+
+Irrigation duration is calculated using soil moisture and linear interpolation.
+
+- Lower soil moisture requires longer irrigation.
+- Higher soil moisture requires shorter irrigation.
+- Irrigation stops when soil moisture reaches 70% or above.
+- Output range: 0–25 minutes.
+
+### 2. Fan and Ventilation Time
+
+Ventilation duration is calculated using:
+
+- Temperature stress
+- Humidity stress
+- Light intensity stress
+- Temperature and humidity interaction
+
+Output range: 0–120 minutes.
+
+### 3. Target Temperature
+
+The recommended target temperature is calculated using environmental conditions and project-defined control rules for tomato cultivation.
+
+Output range: 24–27°C.
+
+## Installation
+
+Install the required Python libraries:
+
+```bash
+pip install numpy pandas
+```
+
+## Execution
+
+Keep the original master dataset and Python generation script in the same directory.
+
+Run the following command:
+
+```bash
+python create_final_master_dataset.py
+```
+
+The script generates:
+
+```text
+master_polyhouse_dataset_final.csv
+```
+
+## Dataset Summary
+
+| Parameter | Value |
+|---|---|
+| Total records | 15,000 |
+| Total columns | 10 |
+| Input features | 4 |
+| Target outputs | 3 |
+| Crop | Tomato |
+| Random seed | 42 |
+| File format | CSV |
+
+## Workflow
+
+```text
+Public Agricultural Reference Datasets
+                 |
+                 v
+Initial Master Dataset
+                 |
+                 v
+Environmental Sensor Range Extraction
+                 |
+                 v
+Synthetic Sensor Data Generation
+                 |
+                 v
+Mathematical Control Formulas
+                 |
+                 v
+Final Master Dataset (15,000 Records)
+                 |
+                 v
+Random Forest Model Training
+```
+
+## Application
+
+The final master dataset is used to train three independent Random Forest Regression models:
+
+- Irrigation Time Prediction Model
+- Fan and Ventilation Time Prediction Model
+- Target Temperature Prediction Model
+
+These trained models are integrated with the FastAPI backend, Firebase Realtime Database and IoT-based Smart Polyhouse system.
+
+## Data Limitations
+
+The final dataset contains synthetic sensor records generated using reference environmental ranges and project-defined mathematical control formulas.
+
+The target outputs are prototype-generated recommendations rather than experimentally measured agricultural control values. Further real-world validation is required before commercial agricultural implementation.
+
+## Project
+
+**AI and IoT Based Smart Polyhouse**
+
+An intelligent agricultural automation system integrating artificial intelligence, IoT, cloud computing and real-time environmental monitoring for tomato cultivation.
